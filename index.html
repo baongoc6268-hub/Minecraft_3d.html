@@ -1,0 +1,1611 @@
+```html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Minecraft Ai" />
+  <title>Minecraft alpha — 896×896 · 120 FPS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: 'Pixelify Sans', 'Courier New', monospace; }
+    input, textarea { user-select: text; -webkit-user-select: text; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a;
+      font-family: 'Pixelify Sans', 'Courier New', monospace;
+      color: #f8fafc;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #game-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+    #crosshair {
+      position: fixed; top: 50%; left: 50%;
+      width: 22px; height: 22px; transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 10; display: none;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute; background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 2px rgba(0,0,0,0.85);
+    }
+    #crosshair::before { top: 10px; left: 3px; width: 16px; height: 2px; }
+    #crosshair::after { left: 10px; top: 3px; width: 2px; height: 16px; }
+    #mine-ring {
+      position: fixed; top: 50%; left: 50%;
+      width: 40px; height: 40px; transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 10; display: none;
+    }
+
+    #hud-top {
+      position: fixed; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 15; gap: 8px;
+    }
+    .hud-card {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px; padding: 6px 10px;
+      font-size: 11.5px; line-height: 1.4; pointer-events: auto;
+    }
+    .hud-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 6px; border-radius: 5px;
+      font-size: 10.5px; font-weight: 600; background: rgba(255, 255, 255, 0.12);
+    }
+    .badge.mode-surv { background: rgba(239, 68, 68, 0.28); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
+    .badge.mode-crea { background: rgba(34, 197, 94, 0.28); color: #86efac; border: 1px solid rgba(34,197,94,0.45); }
+    .badge.fly { background: rgba(56, 189, 248, 0.28); color: #7dd3fc; }
+    .badge.water { background: rgba(59, 130, 246, 0.35); color: #93c5fd; }
+
+    .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: none; }
+    .hud-actions { display: flex; gap: 4px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+    .btn-hud {
+      background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f8fafc; border-radius: 8px; padding: 5px 9px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .btn-hud:active { transform: scale(0.95); }
+
+    #minimap {
+      width: 82px; height: 82px; border-radius: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.25); background: #0f172a;
+      pointer-events: auto; image-rendering: pixelated;
+    }
+
+    #hotbar-wrap {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      z-index: 15; pointer-events: none;
+    }
+    #survival-bars {
+      display: none; width: 100%; max-width: 440px;
+      justify-content: space-between; align-items: center; padding: 0 4px; font-size: 12px;
+    }
+    #survival-bars.visible { display: flex; }
+    .bar-group {
+      display: flex; align-items: center; gap: 1px;
+      background: rgba(15, 23, 42, 0.78); padding: 2px 7px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    #block-label {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.15);
+      padding: 2px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: #f8fafc;
+    }
+    #hotbar {
+      display: flex; gap: 3px; padding: 4px;
+      background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px; pointer-events: auto;
+    }
+    .hotbar-slot {
+      position: relative; width: 44px; height: 44px; border-radius: 7px;
+      background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.12);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .hotbar-slot.active { border-color: #fbbf24; background: rgba(251, 191, 36, 0.2); transform: translateY(-2px); }
+    .hotbar-slot .slot-num { position: absolute; top: 1px; left: 3px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.65); }
+    .hotbar-slot .slot-count { position: absolute; bottom: 2px; right: 3px; font-size: 10px; font-weight: 800; color: #f8fafc; text-shadow: 0 1px 2px #000; }
+    .hotbar-slot canvas, .hotbar-slot .emoji-icon { width: 28px; height: 28px; image-rendering: pixelated; }
+    .emoji-icon { display: flex; align-items: center; justify-content: center; font-size: 20px; }
+
+    .dur-bar {
+      position: absolute; bottom: 2px; left: 4px; right: 4px; height: 3px;
+      background: rgba(0,0,0,0.65); border-radius: 2px; overflow: hidden;
+    }
+    .dur-fill { height: 100%; transition: width 0.15s; }
+
+    #inventory-modal {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82);
+      display: none; align-items: center; justify-content: center; z-index: 30; padding: 12px;
+    }
+    #inventory-modal.open { display: flex; }
+    .modal-panel {
+      width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto;
+      background: #1e293b; border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px; padding: 16px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .modal-title { font-size: 16px; font-weight: 700; color: #f8fafc; }
+    .modal-sub { font-size: 11.5px; color: #94a3b8; }
+    .btn-close { background: rgba(255,255,255,0.12); border: none; color: #f8fafc; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+    .inv-section-title { font-size: 11.5px; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 6px; }
+    .block-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; }
+    .block-card {
+      position: relative; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+    }
+    .block-card.selected { border-color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+    .block-card.empty-surv { opacity: 0.4; }
+    .block-card canvas { width: 34px; height: 34px; image-rendering: pixelated; }
+    .block-card .emoji-icon { width: 34px; height: 34px; font-size: 24px; }
+    .block-card-name { font-size: 11px; font-weight: 600; text-align: center; color: #e2e8f0; }
+    .block-card-id { font-size: 9.5px; color: #94a3b8; text-align: center; }
+
+    #overlay-menu, #gameover-modal, #worlds-modal, #settings-modal {
+      position: fixed; inset: 0;
+      background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.25), rgba(2, 6, 23, 0.72));
+      display: flex; align-items: center; justify-content: center; z-index: 40; padding: 12px;
+    }
+    #overlay-menu.hidden, #gameover-modal.hidden, #worlds-modal.hidden, #settings-modal.hidden { display: none; }
+
+    .mc-title-wrap {
+      width: 100%; max-width: 430px; display: flex; flex-direction: column; align-items: center; text-align: center;
+    }
+    .mc-logo-box {
+      position: relative; margin-bottom: 18px; padding: 10px 18px;
+      background: linear-gradient(180deg, rgba(15,23,42,0.55), rgba(15,23,42,0.75));
+      border: 3px solid #334155; box-shadow: 0 8px 0 #0f172a, 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .game-logo {
+      font-size: 32px; font-weight: 700; letter-spacing: 2px; line-height: 1.05;
+      color: #f8fafc;
+      text-shadow: 0 4px 0 #3f3f46, 0 6px 14px rgba(0,0,0,0.8);
+    }
+    .game-logo-sub {
+      font-size: 11px; color: #cbd5e1; letter-spacing: 1px; margin-top: 3px;
+    }
+    .mc-splash {
+      position: absolute; right: -16px; bottom: -12px;
+      color: #facc15; font-size: 12.5px; font-weight: 700;
+      text-shadow: 2px 2px 0 #422006;
+      transform: rotate(-14deg);
+      animation: mcSplashPulse 0.9s ease-in-out infinite alternate;
+      pointer-events: none; white-space: nowrap;
+    }
+    @keyframes mcSplashPulse {
+      from { transform: rotate(-14deg) scale(1); }
+      to   { transform: rotate(-14deg) scale(1.09); }
+    }
+
+    .mc-btn-stack {
+      width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .mc-btn {
+      width: 100%; padding: 11px 16px;
+      background: linear-gradient(180deg, #6b7280 0%, #4b5563 100%);
+      border-top: 3px solid #9ca3af; border-left: 3px solid #9ca3af;
+      border-right: 3px solid #1f2937; border-bottom: 4px solid #1f2937;
+      color: #f8fafc; font-size: 15px; font-weight: 700; letter-spacing: 0.4px;
+      text-shadow: 2px 2px 0 #1f2937;
+      cursor: pointer; transition: transform 0.08s, filter 0.12s;
+    }
+    .mc-btn:hover { filter: brightness(1.12); border-color: #fde047; }
+    .mc-btn:active { transform: translateY(2px); }
+    .mc-btn.mc-btn-green {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border-top-color: #86efac; border-left-color: #86efac;
+      border-right-color: #14532d; border-bottom-color: #14532d;
+    }
+    .mc-footer-bar {
+      margin-top: 14px; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;
+    }
+    .menu-music-btn {
+      font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 6px; cursor: pointer;
+      background: rgba(15, 23, 42, 0.82); color: #fde047; border: 2px solid rgba(250, 204, 21, 0.45);
+    }
+    .menu-pill {
+      font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 6px;
+      background: rgba(15, 23, 42, 0.8); color: #cbd5e1; border: 2px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .menu-box {
+      width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      border-radius: 12px; padding: 16px 18px; text-align: center;
+    }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .mode-btn {
+      padding: 9px 8px; border-radius: 8px; background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(255,255,255,0.14); color: #cbd5e1; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .mode-btn small { font-size: 10px; font-weight: 400; opacity: 0.85; }
+    .mode-btn.active-crea { border-color: #22c55e; background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .mode-btn.active-surv { border-color: #ef4444; background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    .quality-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .qual-btn {
+      padding: 8px 6px; border-radius: 7px; background: rgba(15,23,42,0.75);
+      border: 2px solid rgba(255,255,255,0.14); color: #cbd5e1; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .qual-btn.active { border-color: #38bdf8; background: rgba(56,189,248,0.22); color: #7dd3fc; }
+
+    .world-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0; text-align: left; }
+    .world-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15,23,42,0.75); border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 8px; padding: 8px 10px;
+    }
+    .world-item.active-world { border-color: #4ade80; background: rgba(22, 101, 52, 0.22); }
+    .world-meta { font-size: 10.5px; color: #94a3b8; }
+
+    .btn-primary {
+      width: 100%; padding: 11px 16px; background: linear-gradient(180deg, #22c55e, #15803d);
+      border: 2px solid #86efac; border-bottom: 4px solid #14532d;
+      border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn-secondary {
+      padding: 8px 10px; border-radius: 7px;
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16);
+      color: #f8fafc; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 11px; text-align: left; }
+    .ctrl-item { display: flex; justify-content: space-between; align-items: center; gap: 4px; color: #cbd5e1; }
+    .kbd { background: rgba(255,255,255,0.14); padding: 2px 6px; border-radius: 4px; font-size: 10px; color: #f8fafc; white-space: nowrap; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: #cbd5e1; margin-bottom: 7px; }
+    .settings-row input[type="range"] { flex: 1; accent-color: #38bdf8; }
+    .craft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 7px; margin-bottom: 10px; }
+    .craft-card {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .craft-card.can-craft { border-color: rgba(74, 222, 128, 0.55); background: rgba(22, 101, 52, 0.22); }
+    .craft-card.locked { opacity: 0.52; }
+    .craft-info { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+    .craft-title { font-size: 11.5px; font-weight: 700; color: #f8fafc; }
+    .craft-ing { font-size: 10px; color: #94a3b8; }
+    .craft-btn {
+      background: #22c55e; border: none; color: #fff; border-radius: 6px; padding: 5px 9px;
+      font-size: 10.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .craft-btn:disabled { background: #334155; color: #94a3b8; cursor: not-allowed; }
+
+    #mp-modal {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.84);
+      display: none; align-items: center; justify-content: center; z-index: 42; padding: 12px;
+    }
+    #mp-modal.open { display: flex; }
+    .mp-box {
+      width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+      background: #1e293b; border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px; padding: 16px;
+    }
+    .mp-section { background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px; margin-top: 8px; }
+    .mp-input, .mp-textarea {
+      width: 100%; background: #0f172a; border: 1px solid rgba(255,255,255,0.18);
+      color: #f8fafc; border-radius: 7px; padding: 6px 8px; font-size: 11.5px; font-family: inherit; margin-top: 5px;
+    }
+    .mp-textarea { height: 52px; font-family: monospace; font-size: 10px; resize: none; }
+    .mp-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    #water-tint { position: fixed; inset: 0; pointer-events: none; z-index: 5; background: rgba(29, 78, 216, 0.34); display: none; }
+    #fire-overlay {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 42vh; pointer-events: none; z-index: 6; display: none;
+      background-repeat: repeat-x; background-position: bottom center; background-size: 160px 100%;
+      image-rendering: pixelated; opacity: 0.88;
+      animation: fireFlicker 0.16s infinite alternate;
+    }
+    @keyframes fireFlicker {
+      from { transform: translateY(4px) scaleY(0.97); opacity: 0.82; }
+      to   { transform: translateY(0px) scaleY(1.03); opacity: 0.94; }
+    }
+    #damage-tint { position: fixed; inset: 0; pointer-events: none; z-index: 6; background: rgba(220, 38, 38, 0.35); opacity: 0; transition: opacity 0.2s; }
+    #toast {
+      position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    #toast.show { opacity: 1; }
+    #version-corner {
+      position: fixed; bottom: 8px; left: 12px; z-index: 45; pointer-events: none;
+      font-size: 11px; font-weight: 600; color: rgba(226, 232, 240, 0.82);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); letter-spacing: 0.3px;
+    }
+
+    #touch-controls {
+      position: fixed; bottom: 72px; left: 14px; right: 14px;
+      display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 16;
+    }
+    #touch-controls.visible { display: flex; }
+    #joystick-base {
+      position: relative; width: 112px; height: 112px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.8) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.3); pointer-events: auto; touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #joystick-knob {
+      position: absolute; width: 46px; height: 46px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 2px solid rgba(255, 255, 255, 0.8); pointer-events: none; transform: translate(0px, 0px);
+    }
+    .touch-actions { display: flex; gap: 8px; pointer-events: auto; align-items: flex-end; }
+    .touch-circle-btn {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.8); border: 2px solid rgba(255, 255, 255, 0.26);
+      color: #fff; font-size: 11px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none;
+    }
+    .touch-circle-btn:active { transform: scale(0.92); background: rgba(56, 189, 248, 0.35); }
+
+    @media (max-width: 640px) {
+      .hotbar-slot { width: 34px; height: 34px; }
+      .hotbar-slot canvas, .hotbar-slot .emoji-icon { width: 22px; height: 22px; font-size: 15px; }
+      .controls-grid { grid-template-columns: 1fr; }
+      #minimap { width: 66px; height: 66px; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      .hud-card { padding: 4px 8px; font-size: 10.5px; }
+      .hud-sub-info { display: none; }
+      #minimap { width: 58px; height: 58px; }
+      .hotbar-slot { width: 34px; height: 34px; }
+      .hotbar-slot canvas, .hotbar-slot .emoji-icon { width: 22px; height: 22px; font-size: 15px; }
+      #hotbar-wrap { bottom: 4px; gap: 2px; }
+      #block-label { font-size: 10.5px; padding: 1px 7px; }
+      #touch-controls { bottom: 48px; }
+      #joystick-base { width: 92px; height: 92px; }
+      #joystick-knob { width: 38px; height: 38px; }
+      .touch-circle-btn { width: 46px; height: 46px; font-size: 10px; }
+      .menu-box { padding: 12px; }
+      .game-logo { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="water-tint"></div>
+  <div id="fire-overlay"></div>
+  <div id="damage-tint"></div>
+  <div id="crosshair"></div>
+  <svg id="mine-ring" viewBox="0 0 38 38">
+    <circle cx="19" cy="19" r="15" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.5"/>
+    <circle id="mine-arc" cx="19" cy="19" r="15" fill="none" stroke="#fbbf24" stroke-width="3.5"
+      stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 19 19)"/>
+  </svg>
+  <div id="toast"></div>
+  <div id="version-corner">phiên bản 1.0.0 alpha</div>
+
+  <div id="hud-top">
+    <div class="hud-card">
+      <div class="hud-row">
+        <span id="hud-coords">XYZ: 128, 20, 128</span>
+        <span class="badge mode-crea" id="hud-mode">✨ Sáng tạo</span>
+        <span class="badge" id="hud-time">☀ 06:00 (10p)</span>
+        <span class="badge" id="hud-biome" style="color:#86efac;">🌲 Rừng Sồi</span>
+        <span class="badge" id="hud-fps" style="color:#4ade80;">120 FPS</span>
+        <span class="badge fly" id="hud-fly" style="display:none;">✈ Bay</span>
+        <span class="badge water" id="hud-water" style="display:none;">💧 Nước</span>
+      </div>
+      <div class="hud-sub-info" style="color:#94a3b8; font-size:10.5px; margin-top:2px;">
+        Bản đồ: 896×896×48 · Rơi vật phẩm 3D · Tối đa 120 FPS
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-actions" style="flex-direction:column;align-items:flex-end;gap:4px;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="btn-hud" id="btn-inventory" title="Mở kho Block & Công thức (E)">🎒 Kho</button>
+          <button class="btn-hud" id="btn-mp" title="Chơi chung qua Link (Tối đa 15 người)">👥 Phòng (<span id="mp-count">1</span>/15)</button>
+          <button class="btn-hud" id="btn-mode-toggle" title="Đổi Sinh tồn / Sáng tạo (G)">🔄 Sang Sinh tồn</button>
+          <button class="btn-hud" id="btn-fly" title="Bật/Tắt chế độ bay (F)">✈ Bay</button>
+          <button class="btn-hud" id="btn-fly-down" title="Giữ để bay xuống (Sáng tạo)">⬇ Xuống</button>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="btn-hud" id="btn-dim" style="border-color:rgba(249,115,22,0.55);color:#fdba74;" title="Vào Địa Ngục / Về Thế Giới (P)">🔥 Địa Ngục</button>
+          <button class="btn-hud" id="btn-map" title="Mở Bản đồ thế giới (M)">🗺 Bản đồ</button>
+          <button class="btn-hud" id="btn-sprint" title="Bật/Tắt chạy nhanh (Shift)">🏃 Chạy</button>
+          <button class="btn-hud" id="btn-touch" title="Bật/Tắt nút cảm ứng">🕹 Cảm ứng</button>
+          <button class="btn-hud" id="btn-landscape" title="Toàn màn hình & Xoay ngang">⛶ Ngang</button>
+          <button class="btn-hud" id="btn-music" title="Bật/Tắt nhạc nền">🎵</button>
+          <button class="btn-hud" id="btn-sound" title="Bật/Tắt âm thanh">🔊</button>
+          <button class="btn-hud" id="btn-menu" title="Menu chính">⚙ Menu</button>
+        </div>
+      </div>
+      <canvas id="minimap" width="64" height="64" title="Bản đồ thu nhỏ"></canvas>
+    </div>
+  </div>
+
+  <div id="hotbar-wrap">
+    <div id="survival-bars">
+      <div class="bar-group" id="hp-bar">❤️❤️❤️❤️❤️❤️❤️❤️❤️❤️</div>
+      <div class="bar-group" id="hunger-bar">🍗🍗🍗🍗🍗🍗🍗🍗🍗🍗</div>
+    </div>
+    <div id="block-label">Cúp Sắt (Iron Pickaxe)</div>
+    <div id="hotbar"></div>
+  </div>
+
+  <div id="touch-controls">
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+    <div class="touch-actions">
+      <button class="touch-circle-btn" id="touch-sprint" style="border-color:#38bdf8;">🏃<br>Chạy</button>
+      <button class="touch-circle-btn" id="touch-fly-down" style="border-color:#7dd3fc;">⬇<br>Xuống</button>
+      <button class="touch-circle-btn" id="touch-jump">⬆<br>Nhảy</button>
+      <button class="touch-circle-btn" id="touch-break" style="border-color:#f87171;">⛏<br>Đào 0.5s</button>
+      <button class="touch-circle-btn" id="touch-place" style="border-color:#4ade80;">🧱<br>Đặt/Dùng</button>
+    </div>
+  </div>
+
+  <div id="inventory-modal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="inv-modal-title">Kho đồ & Công thức Người chơi</div>
+          <div class="modal-sub" id="inv-modal-sub">Chế tạo nhanh đồ cơ bản hoặc đặt Bàn chế tạo để mở khóa đồ cao cấp</div>
+        </div>
+        <button class="btn-close" id="btn-close-inv">✕</button>
+      </div>
+      <div class="inv-section-title" id="craft-section-title">🛠 Công thức Chế tạo</div>
+      <div class="craft-grid" id="craft-grid"></div>
+      <div class="inv-section-title">⚔ Vũ khí, Công cụ (Có độ bền) & Khoáng sản / Thức ăn</div>
+      <div class="block-grid" id="weapon-grid"></div>
+      <div class="inv-section-title">🧱 20 Loại Block Có Sẵn</div>
+      <div class="block-grid" id="inventory-grid"></div>
+    </div>
+  </div>
+
+  <div id="overlay-menu">
+    <div class="mc-title-wrap">
+      <div class="mc-logo-box">
+        <div class="game-logo">Minecraft alpha</div>
+        <div class="game-logo-sub">PHIÊN BẢN ĐẶC BIỆT · 896×896 · 120 FPS</div>
+        <div class="mc-splash" id="mc-splash">TNT Nổ Dồn & Co-op 15 Người!</div>
+      </div>
+
+      <div class="mc-btn-stack">
+        <button class="mc-btn mc-btn-green" id="btn-menu-worlds">🌍 1. Xem Thế Giới (Tối đa 5)</button>
+        <button class="mc-btn" id="btn-menu-host">🔗 2. Tạo Phòng</button>
+        <button class="mc-btn" id="btn-menu-online">🌐 3. Chơi Online</button>
+        <button class="mc-btn" id="btn-menu-settings">⚙ 4. Setting</button>
+      </div>
+
+      <div class="mc-footer-bar">
+        <button class="menu-music-btn" id="btn-menu-theme">🎵 Nhạc chủ đề: Bật</button>
+        <span class="menu-pill" id="menu-qual-pill">Đồ họa: Medium</span>
+        <button class="menu-music-btn" id="btn-install-app" style="color:#7dd3fc;border-color:rgba(56,189,248,0.45);">📲 Cài thành App</button>
+        <button class="menu-music-btn" id="btn-play" style="color:#86efac;border-color:rgba(74,222,128,0.45);">▶ Tiếp tục nhanh</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="worlds-modal" class="hidden">
+    <div class="menu-box">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">🌍 Xem Thế Giới (<span id="worlds-count">1</span>/5)</div>
+          <div class="modal-sub">Chọn thế giới để vào chơi hoặc tạo mới (tối đa 5 thế giới)</div>
+        </div>
+        <button class="btn-close" id="btn-close-worlds">✕</button>
+      </div>
+      <div class="mode-switch">
+        <button class="mode-btn" id="mode-btn-surv"><span>⚔ Sinh tồn</span><small>Máu · Đói · Độ bền</small></button>
+        <button class="mode-btn active-crea" id="mode-btn-crea"><span>✨ Sáng tạo</span><small>Bay tự do · Vô hạn đồ</small></button>
+      </div>
+      <div class="world-list" id="world-list"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-primary" id="btn-create-world" style="flex:1;">➕ Tạo Thế Giới Mới</button>
+        <button class="btn-secondary" id="btn-regen-world">🔄 Làm mới map</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="hidden">
+    <div class="menu-box">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">⚙ Setting (Cài đặt & Đồ họa)</div>
+          <div class="modal-sub">Chọn mức đồ họa phù hợp với thiết bị của bạn</div>
+        </div>
+        <button class="btn-close" id="btn-close-settings">✕</button>
+      </div>
+
+      <div style="text-align:left;font-size:11.5px;font-weight:700;color:#38bdf8;margin-bottom:5px;">🎮 Chất lượng Đồ họa (FPS)</div>
+      <div class="quality-row">
+        <button class="qual-btn" id="qual-low">⚡ Low<br><small style="font-weight:400;">Tối ưu hết mức</small></button>
+        <button class="qual-btn active" id="qual-medium">⚖ Medium<br><small style="font-weight:400;">Cân bằng & đẹp</small></button>
+        <button class="qual-btn" id="qual-high">✨ High<br><small style="font-weight:400;">Đẹp & mượt</small></button>
+      </div>
+
+      <div class="mp-section" style="text-align:left;">
+        <div class="settings-row">
+          <span>☀ Thời gian (10p/ngày)</span>
+          <input type="range" id="slider-time" min="0" max="100" value="25" />
+          <span id="time-val" style="width:60px;text-align:right;">Ban ngày</span>
+        </div>
+        <div class="settings-row">
+          <span>🎯 Độ nhạy chuột</span>
+          <input type="range" id="slider-sens" min="2" max="20" value="8" />
+          <span id="sens-val" style="width:60px;text-align:right;">0.8×</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button class="btn-secondary" id="btn-landscape-menu" style="flex:1;">⛶ Toàn màn hình & Xoay ngang</button>
+          <button class="btn-secondary" id="btn-open-inv-menu" style="flex:1;">🎒 Kho & Công thức</button>
+        </div>
+      </div>
+
+      <div class="mp-section" style="margin-top:8px;">
+        <div style="text-align:left;font-size:11.5px;font-weight:700;color:#fbbf24;margin-bottom:6px;">⌨ Phím tắt & Cảm ứng</div>
+        <div class="controls-grid">
+          <div class="ctrl-item"><span>Di chuyển</span><span class="kbd">WASD / 🕹</span></div>
+          <div class="ctrl-item"><span>Nhảy / Bơi</span><span class="kbd">Space</span></div>
+          <div class="ctrl-item"><span>Đào / Đánh</span><span class="kbd">Chuột trái</span></div>
+          <div class="ctrl-item"><span>Đặt / Bàn / Ăn</span><span class="kbd">Chuột phải</span></div>
+          <div class="ctrl-item"><span>Bay (Sáng tạo)</span><span class="kbd">F / 2×Space</span></div>
+          <div class="ctrl-item"><span>Kích nổ TNT</span><span class="kbd">Phím X</span></div>
+          <div class="ctrl-item"><span>Kho & Chế tạo</span><span class="kbd">E hoặc B</span></div>
+          <div class="ctrl-item"><span>Đổi chế độ</span><span class="kbd">Phím G</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mp-modal">
+    <div class="mp-box">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">👥 Chơi chung qua Link (Tối đa 15 người)</div>
+          <div class="modal-sub" id="mp-status-text">Chưa vào phòng · Tạo link hoặc dán link bạn bè để chơi cùng</div>
+        </div>
+        <button class="btn-close" id="btn-close-mp">✕</button>
+      </div>
+
+      <div class="mp-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-size:11.5px;font-weight:700;color:#e2e8f0;">Tên của bạn</span>
+          <span class="badge" id="mp-cap-badge" style="background:rgba(56,189,248,0.22);color:#7dd3fc;">Máy chủ: 1 / 15 người</span>
+        </div>
+        <input class="mp-input" id="mp-name-input" maxlength="14" value="Steve" />
+      </div>
+
+      <div class="mp-section">
+        <div style="font-size:11.5px;font-weight:700;color:#4ade80;">1. Tạo Link Phòng để mời bạn bè</div>
+        <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">Bấm tạo link rồi gửi cho bạn bè (mở link ở tab hoặc cửa sổ khác là tự vào cùng phòng).</div>
+        <div class="mp-row">
+          <button class="btn-secondary" id="btn-mp-create-link" style="background:#16a34a;">🔗 Tạo Link Phòng Mới</button>
+          <button class="btn-secondary" id="btn-mp-copy-link">📋 Copy Link</button>
+        </div>
+        <input class="mp-input" id="mp-link-out" readonly placeholder="Link phòng sẽ hiện ở đây..." />
+        <a id="mp-direct-link" href="#" target="_blank" style="display:none;margin-top:6px;padding:7px 10px;border-radius:8px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:11.5px;font-weight:700;text-align:center;text-decoration:none;">🔗 Bấm vào Link này để mở Tab vào phòng ngay</a>
+      </div>
+
+      <div class="mp-section">
+        <div style="font-size:11.5px;font-weight:700;color:#38bdf8;">2. Hoặc dán Link / Mã phòng để tham gia</div>
+        <div class="mp-row">
+          <input class="mp-input" id="mp-link-in" placeholder="Dán link (?room=MC-...) hoặc mã MC-XXXX" style="flex:1;margin-top:0;" />
+          <button class="btn-secondary" id="btn-mp-join-link" style="background:#0284c7;flex:0 0 auto;min-width:95px;">🚀 Vào Phòng</button>
+        </div>
+      </div>
+
+      <div class="mp-section">
+        <div style="font-size:11.5px;font-weight:700;color:#fbbf24;">💬 Người chơi trong phòng & Nhắn tin</div>
+        <div id="mp-player-list" style="font-size:10.5px;color:#cbd5e1;margin-top:4px;">• Bạn (Chủ phòng / Đang chơi)</div>
+        <div class="mp-row">
+          <input class="mp-input" id="mp-chat-input" placeholder="Nhập tin nhắn gửi cả phòng..." style="flex:1;margin-top:0;" />
+          <button class="btn-secondary" id="btn-mp-chat" style="flex:0 0 auto;min-width:65px;">Gửi</button>
+        </div>
+      </div>
+
+      <details style="margin-top:8px;font-size:10.5px;color:#94a3b8;">
+        <summary style="cursor:pointer;font-weight:600;color:#cbd5e1;">🌐 Nâng cao: Kết nối P2P khác máy (WebRTC)</summary>
+        <div class="mp-section" style="margin-top:6px;">
+          <div class="mp-row">
+            <button class="btn-secondary" id="btn-mp-host">📡 Tạo mã Host</button>
+            <button class="btn-secondary" id="btn-mp-join">🎮 Tạo mã Guest</button>
+          </div>
+          <textarea class="mp-textarea" id="mp-out-code" readonly placeholder="Mã P2P của bạn..."></textarea>
+          <div class="mp-row"><button class="btn-secondary" id="btn-mp-copy">📋 Copy mã P2P</button></div>
+          <textarea class="mp-textarea" id="mp-in-code" placeholder="Dán mã P2P từ bạn bè..."></textarea>
+          <div class="mp-row"><button class="btn-secondary" id="btn-mp-accept" style="background:#0284c7;">✅ Kết nối P2P</button></div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div id="map-modal" class="hidden" style="position:fixed;inset:0;background:rgba(2,6,23,0.85);display:none;align-items:center;justify-content:center;z-index:42;padding:12px;">
+    <div class="menu-box" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">🗺 Bản đồ Thế giới (896×896)</div>
+          <div class="modal-sub" id="map-coords-sub">Vị trí của bạn: 448, 448</div>
+        </div>
+        <button class="btn-close" id="btn-close-map">✕</button>
+      </div>
+      <canvas id="full-map-canvas" width="256" height="256" style="width:100%;max-width:340px;aspect-ratio:1;border-radius:8px;border:2px solid rgba(255,255,255,0.25);image-rendering:pixelated;background:#0f172a;"></canvas>
+      <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;">🔴 Bạn · 🟡 Động vật · 🔵 Người chơi khác · Bấm M hoặc vào ảnh nhỏ để mở</div>
+    </div>
+  </div>
+
+  <div id="portal-loading" style="position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,#581c87 0%,#2a0606 60%,#09020e 100%);color:#f8fafc;text-align:center;padding:20px;">
+    <div style="font-size:44px;margin-bottom:10px;animation:mcSplashPulse 0.7s infinite alternate;">🌀</div>
+    <div id="portal-load-title" style="font-size:22px;font-weight:700;color:#f0abfc;text-shadow:0 3px 0 #3b0764;margin-bottom:6px;">Đang bước vào Địa Ngục...</div>
+    <div id="portal-load-sub" style="font-size:12px;color:#cbd5e1;margin-bottom:14px;">Đang tạo địa hình Đá Địa Ngục & Biển Dung Nham</div>
+    <div style="width:260px;height:14px;background:rgba(15,23,42,0.85);border:2px solid #a855f7;border-radius:8px;overflow:hidden;">
+      <div id="portal-load-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#a855f7,#f97316);transition:width 0.15s;"></div>
+    </div>
+  </div>
+
+  <div id="gameover-modal" class="hidden">
+    <div class="menu-box">
+      <div class="game-logo" style="background:linear-gradient(135deg,#f87171,#dc2626);-webkit-background-clip:text;">BẠN ĐÃ TỬ NẠN!</div>
+      <div class="menu-desc">Máu của bạn đã về 0 trong chế độ Sinh tồn.</div>
+      <button class="btn-primary" id="btn-respawn" style="background:linear-gradient(135deg,#ef4444,#b91c1c);">🔄 Hồi sinh ngay</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WORLD CONSTANTS (256x256x48), 20 BLOCKS & ITEMS/ORES
+    // =========================================================================
+    const WORLD_SIZE = 896, WORLD_HEIGHT = 48, CHUNK_SIZE = 16;
+    const CHUNKS_X = WORLD_SIZE / CHUNK_SIZE, CHUNKS_Z = WORLD_SIZE / CHUNK_SIZE;
+    let RENDER_DIST_SQ = 14, MAX_PARTICLES = 45, gfxQuality = "medium";
+    const WATER_LEVEL = 14, DAY_DURATION_SEC = 600;
+    const BLOCK_AIR = 0, BLOCK_BEDROCK = 99;
+
+    const BLOCKS = [
+      { id: 1,  name: 'Cỏ', en: 'Grass Block', hard: 0.48, dropId: 2, transparent: false, tex: { top: 0, side: 1, bottom: 2 }, color: '#5fa83a' },
+      { id: 2,  name: 'Đất', en: 'Dirt', hard: 0.45, transparent: false, tex: { all: 2 }, color: '#8b5a2b' },
+      { id: 3,  name: 'Đá', en: 'Stone', hard: 0.55, dropId: 4, transparent: false, tex: { all: 3 }, color: '#80848a' },
+      { id: 4,  name: 'Đá Cuội', en: 'Cobblestone', hard: 0.55, transparent: false, tex: { all: 4 }, color: '#6b7075' },
+      { id: 5,  name: 'Gỗ Sồi', en: 'Oak Log', hard: 0.5, transparent: false, tex: { top: 6, side: 5, bottom: 6 }, color: '#6e4d2c' },
+      { id: 6,  name: 'Ván Gỗ Sồi', en: 'Oak Planks', hard: 0.48, transparent: false, tex: { all: 7 }, color: '#b8864b' },
+      { id: 7,  name: 'Lá Sồi', en: 'Oak Leaves', hard: 0.25, transparent: true, cutout: true, tex: { all: 8 }, color: '#3b8c2a' },
+      { id: 8,  name: 'Gỗ Bạch Dương', en: 'Birch Log', hard: 0.5, transparent: false, tex: { top: 10, side: 9, bottom: 10 }, color: '#dcd9d0' },
+      { id: 9,  name: 'Cát', en: 'Sand', hard: 0.4, transparent: false, tex: { all: 11 }, color: '#e3cf8e' },
+      { id: 10, name: 'Kính', en: 'Glass', hard: 0.3, transparent: true, tex: { all: 12 }, color: '#93e5f7' },
+      { id: 11, name: 'Gạch', en: 'Bricks', hard: 0.55, transparent: false, tex: { all: 13 }, color: '#a84432' },
+      { id: 12, name: 'Quặng Than', en: 'Coal Ore', hard: 0.6, dropId: 33, dropQty: 2, transparent: false, tex: { all: 14 }, color: '#37393d' },
+      { id: 13, name: 'Quặng Vàng', en: 'Gold Ore', hard: 0.65, dropId: 34, dropQty: 1, transparent: false, tex: { all: 15 }, color: '#facc15' },
+      { id: 14, name: 'Quặng Kim Cương', en: 'Diamond Ore', hard: 0.75, dropId: 35, dropQty: 1, transparent: false, tex: { all: 16 }, color: '#22d3ee' },
+      { id: 15, name: 'Đá Phát Sáng', en: 'Glowstone', hard: 0.38, transparent: false, emissive: true, tex: { all: 17 }, color: '#fbbf24' },
+      { id: 16, name: 'Nước', en: 'Water', hard: 99, transparent: true, liquid: true, tex: { all: 18 }, color: '#2563eb' },
+      { id: 17, name: 'Tuyết', en: 'Snow Block', hard: 0.35, transparent: false, tex: { all: 19 }, color: '#f1f5f9' },
+      { id: 18, name: 'Hắc Diện Thạch', en: 'Obsidian', hard: 1.2, transparent: false, tex: { all: 20 }, color: '#1e162e' },
+      { id: 19, name: 'Bàn Chế Tạo', en: 'Crafting Table', hard: 0.5, transparent: false, tex: { top: 21, side: 22, bottom: 7 }, color: '#9a6637' },
+      { id: 20, name: 'Thuốc nổ TNT', en: 'TNT', hard: 0.3, transparent: false, tex: { top: 24, side: 23, bottom: 24 }, color: '#dc2626' },
+      { id: 21, name: 'Gỗ Vân Sam', en: 'Spruce Log', hard: 0.5, transparent: false, tex: { top: 6, side: 26, bottom: 6 }, color: '#4a3219' },
+      { id: 22, name: 'Lá Vân Sam', en: 'Spruce Leaves', hard: 0.25, transparent: true, cutout: true, tex: { all: 27 }, color: '#1e5631' },
+      { id: 23, name: 'Lá Hoa Anh Đào', en: 'Cherry Leaves', hard: 0.25, transparent: true, cutout: true, dropId: 36, transparentChance: 0.2, tex: { all: 28 }, color: '#f9a8d4' },
+      { id: 24, name: 'Đá Địa Ngục', en: 'Netherrack', hard: 0.35, transparent: false, tex: { all: 29 }, color: '#7f1d1d' },
+      { id: 25, name: 'Dung Nham', en: 'Lava', hard: 99, transparent: false, liquid: true, emissive: true, tex: { all: 30 }, color: '#f97316' },
+      { id: 26, name: 'Cây Nấm Địa Ngục', en: 'Crimson Stem', hard: 0.45, transparent: false, tex: { all: 31 }, color: '#be123c' },
+      { id: 27, name: 'Cổng Địa Ngục', en: 'Nether Portal', hard: 99, transparent: true, liquid: true, emissive: true, tex: { all: 32 }, color: '#a855f7' },
+      { id: 28, name: 'Lửa', en: 'Fire', hard: 0.12, transparent: true, cutout: true, liquid: true, emissive: true, tex: { top: 34, side: 33, bottom: 34 }, color: '#f97316' }
+    ];
+
+    const ITEMS = [
+      { id: 21, name: 'Cúp Gỗ',        en: 'Wood Pickaxe',    icon: '🪓', type: 'pickaxe', damage: 2, mineMult: 1.4, maxDur: 60,   color: '#a16207' },
+      { id: 22, name: 'Cúp Đá',        en: 'Stone Pickaxe',   icon: '⛏️', type: 'pickaxe', damage: 3, mineMult: 1.8, maxDur: 132,  color: '#94a3b8' },
+      { id: 23, name: 'Cúp Sắt',       en: 'Iron Pickaxe',    icon: '⛏️', type: 'pickaxe', damage: 4, mineMult: 2.3, maxDur: 250,  color: '#e2e8f0' },
+      { id: 24, name: 'Cúp Vàng',      en: 'Gold Pickaxe',    icon: '⛏️', type: 'pickaxe', damage: 3, mineMult: 3.4, maxDur: 45,   color: '#facc15' },
+      { id: 25, name: 'Cúp Kim Cương', en: 'Diamond Pickaxe', icon: '⛏️', type: 'pickaxe', damage: 5, mineMult: 2.9, maxDur: 1561, color: '#22d3ee' },
+      { id: 26, name: 'Kiếm Gỗ',        en: 'Wood Sword',    icon: '🗡️', type: 'sword', damage: 4,  mineMult: 1.1, maxDur: 60,   color: '#a16207' },
+      { id: 27, name: 'Kiếm Đá',        en: 'Stone Sword',   icon: '🗡️', type: 'sword', damage: 5,  mineMult: 1.1, maxDur: 132,  color: '#94a3b8' },
+      { id: 28, name: 'Kiếm Sắt',       en: 'Iron Sword',    icon: '⚔️', type: 'sword', damage: 7,  mineMult: 1.1, maxDur: 250,  color: '#e2e8f0' },
+      { id: 29, name: 'Kiếm Vàng',      en: 'Gold Sword',    icon: '🗡️', type: 'sword', damage: 6,  mineMult: 1.2, maxDur: 45,   color: '#facc15' },
+      { id: 30, name: 'Kiếm Kim Cương', en: 'Diamond Sword', icon: '⚔️', type: 'sword', damage: 10, mineMult: 1.2, maxDur: 1561, color: '#22d3ee' },
+      { id: 31, name: 'Cung Tên',    en: 'Bow & Arrow',  icon: '🏹', type: 'bow',  damage: 7, mineMult: 1.0, maxDur: 384, color: '#92400e' },
+      { id: 32, name: 'Thịt Bò Nướng',  en: 'Cooked Steak', icon: '🥩', type: 'food', heal: 4, hunger: 6, color: '#b91c1c' },
+      { id: 33, name: 'Than Đá',     en: 'Coal',         icon: '🪨', type: 'mineral', color: '#1f2937' },
+      { id: 34, name: 'Thỏi Vàng',   en: 'Gold Ingot',   icon: '🥇', type: 'mineral', color: '#facc15' },
+      { id: 35, name: 'Kim Cương',   en: 'Diamond',      icon: '💎', type: 'mineral', color: '#22d3ee' },
+      { id: 36, name: 'Táo Đỏ',      en: 'Apple',        icon: '🍎', type: 'food', heal: 3, hunger: 4, color: '#ef4444' },
+      { id: 37, name: 'Gậy Gỗ',      en: 'Stick',        icon: '🥢', type: 'mineral', color: '#92400e' },
+      { id: 38, name: 'Ngọc Lục Bảo',en: 'Emerald',      icon: '🟢', type: 'mineral', color: '#10b981' },
+      { id: 39, name: 'Cúp Ngọc Lục Bảo', en: 'Emerald Pickaxe', icon: '⛏️', type: 'pickaxe', damage: 6, mineMult: 3.6, maxDur: 1800, color: '#10b981' },
+      { id: 40, name: 'Kiếm Ngọc Lục Bảo',en: 'Emerald Sword',   icon: '⚔️', type: 'sword',   damage: 12, mineMult: 1.3, maxDur: 1800, color: '#10b981' },
+      { id: 41, name: 'Thịt Cừu Nướng', en: 'Cooked Mutton', icon: '🍖', type: 'food', heal: 5, hunger: 7, color: '#ea580c' },
+      { id: 42, name: 'Bật Lửa', en: 'Flint & Steel', icon: '🔥', type: 'flint_steel', maxDur: 64, color: '#94a3b8' }
+    ];
+
+    const BLOCK_MAP = {}; BLOCKS.forEach(b => { BLOCK_MAP[b.id] = b; });
+    BLOCK_MAP[BLOCK_BEDROCK] = { id: BLOCK_BEDROCK, name: 'Đá nền', en: 'Bedrock', hard: 999, transparent: false, tex: { all: 25 }, color: '#262626' };
+    const ITEM_MAP = {}; BLOCKS.forEach(b => { ITEM_MAP[b.id] = { ...b, isBlock: true }; });
+    ITEMS.forEach(it => { ITEM_MAP[it.id] = { ...it, isBlock: false }; });
+
+    // =========================================================================
+    // 2. TEXTURE ATLAS
+    // =========================================================================
+    const ATLAS_COLS = 8, ATLAS_ROWS = 5, TILE_PX = 16;
+    function seededRand(seed) {
+      let s = seed % 2147483647; if (s <= 0) s += 2147483646;
+      return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    }
+
+    function drawFireAtlasFrame(ctx, tx, ty, frame) {
+      ctx.clearRect(tx, ty, 16, 16);
+      const basePeaks = [7, 4, 2, 5, 7, 3, 1, 4, 6, 3, 2, 5, 8, 4, 2, 6];
+      for (let x = 0; x < 16; x++) {
+        const wave = Math.round(Math.sin(frame * 0.9 + x * 0.85) * 2.1 + Math.cos(frame * 1.4 - x * 0.5) * 1.1);
+        const topY = Math.max(1, Math.min(12, basePeaks[(x + frame) % 16] + wave));
+        for (let y = topY; y < 16; y++) {
+          const rel = (y - topY) / Math.max(1, 16 - topY);
+          ctx.fillStyle = rel > 0.66 ? '#fef08a' : (rel > 0.34 ? '#f97316' : '#dc2626');
+          ctx.fillRect(tx + x, ty + y, 1, 1);
+        }
+        if ((x + frame) % 5 === 0 && topY > 2) {
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(tx + x, ty + topY - 2, 1, 1);
+        }
+      }
+    }
+    function drawFireEmberFrame(ctx, tx, ty, frame) {
+      ctx.clearRect(tx, ty, 16, 16);
+      for (let i = 0; i < 14; i++) {
+        const ex = (i * 5 + frame * 3) % 14 + 1;
+        const ey = (i * 7 + frame * 2) % 14 + 1;
+        ctx.fillStyle = (i + frame) % 2 === 0 ? '#f97316' : '#fef08a';
+        ctx.fillRect(tx + ex, ty + ey, 1, 1);
+      }
+    }
+
+    function createTextureAtlas() {
+      const canvas = document.createElement('canvas');
+      canvas.width = ATLAS_COLS * TILE_PX; canvas.height = ATLAS_ROWS * TILE_PX;
+      const ctx = canvas.getContext('2d');
+      function drawTile(idx, fn) {
+        const tx = (idx % ATLAS_COLS) * TILE_PX, ty = Math.floor(idx / ATLAS_COLS) * TILE_PX;
+        ctx.save(); ctx.translate(tx, ty); fn(ctx, seededRand(idx * 97 + 13)); ctx.restore();
+      }
+      function fillNoise(c, r, baseRgb, variance, alpha = 1) {
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const d = Math.floor((r() - 0.5) * variance * 2);
+          c.fillStyle = `rgba(${Math.max(0,Math.min(255,baseRgb[0]+d))},${Math.max(0,Math.min(255,baseRgb[1]+d))},${Math.max(0,Math.min(255,baseRgb[2]+d))},${alpha})`;
+          c.fillRect(x, y, 1, 1);
+        }
+      }
+      drawTile(0, (c, r) => fillNoise(c, r, [96, 168, 56], 20));
+      drawTile(1, (c, r) => {
+        fillNoise(c, r, [126, 88, 58], 16);
+        for (let x = 0; x < 16; x++) {
+          const drop = 3 + Math.floor(r() * 4);
+          for (let y = 0; y < drop; y++) { const d = Math.floor((r() - 0.5) * 18); c.fillStyle = `rgb(${88+d},${164+d},${50+d})`; c.fillRect(x, y, 1, 1); }
+        }
+      });
+      drawTile(2, (c, r) => { fillNoise(c, r, [134, 96, 67], 18); for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(70,48,30,0.45)'; c.fillRect(Math.floor(r()*16), Math.floor(r()*16), 1, 1); } });
+      drawTile(3, (c, r) => { fillNoise(c, r, [124, 128, 134], 14); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 === 0 ? 'rgba(84,88,94,0.6)' : 'rgba(155,160,166,0.35)'; c.fillRect(Math.floor(r()*13), Math.floor(r()*16), 3, 1); } });
+      drawTile(4, (c, r) => {
+        fillNoise(c, r, [115, 120, 125], 18); c.fillStyle = '#4b4f54'; c.fillRect(0, 5, 16, 1); c.fillRect(0, 11, 16, 1);
+        c.fillRect(5, 0, 1, 5); c.fillRect(11, 5, 1, 6); c.fillRect(7, 11, 1, 5);
+        c.fillStyle = 'rgba(200,205,210,0.22)'; c.fillRect(1, 1, 3, 2); c.fillRect(7, 2, 4, 2); c.fillRect(2, 7, 4, 2);
+      });
+      drawTile(5, (c, r) => { fillNoise(c, r, [104, 76, 44], 14); for (let x = 0; x < 16; x += 3) { c.fillStyle = 'rgba(58,40,22,0.55)'; c.fillRect(x, 0, 1, 16); } });
+      drawTile(6, (c, r) => { fillNoise(c, r, [175, 138, 88], 10); c.strokeStyle = '#5c4022'; c.lineWidth = 2; c.strokeRect(1, 1, 14, 14); c.strokeStyle = 'rgba(110,77,44,0.6)'; c.lineWidth = 1; c.strokeRect(4, 4, 8, 8); });
+      drawTile(7, (c, r) => {
+        fillNoise(c, r, [184, 138, 78], 12); c.fillStyle = 'rgba(102,68,32,0.55)';
+        c.fillRect(0, 3, 16, 1); c.fillRect(0, 7, 16, 1); c.fillRect(0, 11, 16, 1); c.fillRect(0, 15, 16, 1);
+        c.fillRect(6, 0, 1, 3); c.fillRect(12, 4, 1, 3); c.fillRect(4, 8, 1, 3); c.fillRect(10, 12, 1, 3);
+      });
+      drawTile(8, (c, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (r() < 0.16) continue; const d = Math.floor((r() - 0.5) * 32); c.fillStyle = `rgb(${54+d},${138+d},${42+d})`; c.fillRect(x, y, 1, 1); } });
+      drawTile(9, (c, r) => { fillNoise(c, r, [225, 222, 214], 10); c.fillStyle = '#2d2d2d'; c.fillRect(2, 3, 4, 1); c.fillRect(9, 6, 5, 2); c.fillRect(1, 11, 6, 1); c.fillRect(11, 13, 3, 1); });
+      drawTile(10, (c, r) => { fillNoise(c, r, [206, 186, 140], 10); c.strokeStyle = '#d4d0c5'; c.lineWidth = 2; c.strokeRect(1, 1, 14, 14); });
+      drawTile(11, (c, r) => fillNoise(c, r, [224, 206, 142], 14));
+      drawTile(12, (c, r) => { c.fillStyle = 'rgba(170, 232, 248, 0.24)'; c.fillRect(0, 0, 16, 16); c.strokeStyle = 'rgba(220, 248, 255, 0.88)'; c.lineWidth = 1; c.strokeRect(0.5, 0.5, 15, 15); c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(3, 3, 2, 1); c.fillRect(2, 4, 1, 2); c.fillRect(11, 11, 2, 1); });
+      drawTile(13, (c, r) => {
+        fillNoise(c, r, [162, 68, 52], 14); c.fillStyle = '#cbd5e1';
+        c.fillRect(0, 3, 16, 1); c.fillRect(0, 7, 16, 1); c.fillRect(0, 11, 16, 1); c.fillRect(0, 15, 16, 1);
+        c.fillRect(7, 0, 1, 3); c.fillRect(3, 4, 1, 3); c.fillRect(11, 4, 1, 3); c.fillRect(7, 8, 1, 3); c.fillRect(3, 12, 1, 3); c.fillRect(11, 12, 1, 3);
+      });
+      drawTile(14, (c, r) => { fillNoise(c, r, [128, 132, 138], 16); c.fillStyle = '#1f2328'; c.fillRect(3, 3, 3, 2); c.fillRect(10, 4, 2, 3); c.fillRect(5, 9, 3, 3); c.fillRect(11, 11, 2, 2); });
+      drawTile(15, (c, r) => { fillNoise(c, r, [128, 132, 138], 16); c.fillStyle = '#facc15'; c.fillRect(3, 4, 2, 2); c.fillRect(10, 3, 3, 2); c.fillRect(6, 10, 3, 2); c.fillRect(11, 11, 2, 2); c.fillStyle = '#fef08a'; c.fillRect(3, 4, 1, 1); c.fillRect(11, 3, 1, 1); });
+      drawTile(16, (c, r) => { fillNoise(c, r, [128, 132, 138], 16); c.fillStyle = '#06b6d4'; c.fillRect(3, 3, 3, 2); c.fillRect(10, 5, 2, 2); c.fillRect(5, 10, 2, 3); c.fillRect(11, 11, 3, 2); c.fillStyle = '#a5f3fc'; c.fillRect(4, 3, 1, 1); c.fillRect(6, 10, 1, 1); });
+      drawTile(17, (c, r) => { fillNoise(c, r, [245, 185, 66], 28); c.fillStyle = '#fef08a'; c.fillRect(2, 2, 4, 4); c.fillRect(9, 4, 4, 4); c.fillRect(4, 9, 5, 4); c.fillStyle = '#92400e'; c.fillRect(0, 7, 16, 1); c.fillRect(7, 0, 1, 16); });
+      drawTile(18, (c, r) => { fillNoise(c, r, [38, 118, 232], 16, 0.72); c.fillStyle = 'rgba(147, 197, 253, 0.45)'; c.fillRect(2, 3, 5, 1); c.fillRect(8, 9, 6, 1); c.fillRect(3, 13, 4, 1); });
+      drawTile(19, (c, r) => fillNoise(c, r, [242, 248, 255], 8));
+      drawTile(20, (c, r) => { fillNoise(c, r, [28, 20, 44], 14); c.fillStyle = '#581c87'; c.fillRect(3, 4, 2, 2); c.fillRect(10, 8, 2, 3); c.fillRect(5, 12, 3, 1); });
+      drawTile(21, (c, r) => { fillNoise(c, r, [160, 108, 56], 10); c.strokeStyle = '#4a2c11'; c.lineWidth = 1; c.strokeRect(0.5, 0.5, 15, 15); c.fillStyle = '#4a2c11'; c.fillRect(5, 1, 1, 14); c.fillRect(10, 1, 1, 14); c.fillRect(1, 5, 14, 1); c.fillRect(1, 10, 14, 1); });
+      drawTile(22, (c, r) => { fillNoise(c, r, [168, 116, 62], 12); c.fillStyle = '#5c3818'; c.fillRect(0, 0, 16, 3); c.fillStyle = '#cbd5e1'; c.fillRect(4, 6, 2, 6); c.fillRect(10, 5, 3, 2); c.fillStyle = '#78350f'; c.fillRect(11, 7, 1, 5); });
+      drawTile(23, (c, r) => { fillNoise(c, r, [215, 45, 38], 12); c.fillStyle = '#f8fafc'; c.fillRect(0, 5, 16, 6); c.fillStyle = '#111827'; c.fillRect(2, 6, 3, 1); c.fillRect(3, 7, 1, 3); c.fillRect(6, 6, 1, 4); c.fillRect(7, 7, 1, 1); c.fillRect(8, 8, 1, 1); c.fillRect(9, 6, 1, 4); c.fillRect(11, 6, 3, 1); c.fillRect(12, 7, 1, 3); });
+      drawTile(24, (c, r) => { fillNoise(c, r, [184, 138, 78], 12); c.fillStyle = '#dc2626'; c.fillRect(4, 4, 8, 8); c.fillStyle = '#111827'; c.fillRect(7, 7, 2, 2); });
+      drawTile(25, (c, r) => fillNoise(c, r, [42, 44, 48], 26));
+      drawTile(26, (c, r) => { fillNoise(c, r, [64, 42, 24], 12); for (let x = 0; x < 16; x += 3) { c.fillStyle = 'rgba(32,20,10,0.6)'; c.fillRect(x, 0, 1, 16); } });
+      drawTile(27, (c, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (r() < 0.14) continue; const d = Math.floor((r() - 0.5) * 26); c.fillStyle = `rgb(${28+d},${86+d},${46+d})`; c.fillRect(x, y, 1, 1); } });
+      drawTile(28, (c, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (r() < 0.15) continue; const d = Math.floor((r() - 0.5) * 24); c.fillStyle = `rgb(${244+d},${152+d},${196+d})`; c.fillRect(x, y, 1, 1); } });
+      drawTile(29, (c, r) => { fillNoise(c, r, [118, 34, 34], 22); for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(60,12,12,0.55)'; c.fillRect(Math.floor(r()*14), Math.floor(r()*16), 2, 1); } });
+      drawTile(30, (c, r) => { fillNoise(c, r, [238, 92, 18], 26); c.fillStyle = '#fde047'; for (let i = 0; i < 8; i++) c.fillRect(Math.floor(r()*14), Math.floor(r()*14), 2, 2); });
+      drawTile(31, (c, r) => { fillNoise(c, r, [162, 24, 68], 18); for (let x = 0; x < 16; x += 4) { c.fillStyle = 'rgba(244,114,182,0.35)'; c.fillRect(x, 0, 1, 16); } });
+      drawTile(32, (c, r) => { fillNoise(c, r, [138, 43, 226], 34, 0.82); c.fillStyle = 'rgba(232,121,249,0.55)'; for (let i = 0; i < 12; i++) c.fillRect(Math.floor(r()*13), Math.floor(r()*13), 3, 2); });
+      drawTile(33, (c, r) => { drawFireAtlasFrame(c, 0, 0, 0); });
+      drawTile(34, (c, r) => { drawFireEmberFrame(c, 0, 0, 0); });
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+      tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+      return { tex, canvas };
+    }
+
+    function renderBlockIcon(atlasCanvas, block) {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      const topIdx = block.tex.top !== undefined ? block.tex.top : block.tex.all;
+      const sideIdx = block.tex.side !== undefined ? block.tex.side : block.tex.all;
+      function drawTileT(idx, a, b, c2, d, e, f, shade) {
+        const tx = (idx % ATLAS_COLS) * TILE_PX, ty = Math.floor(idx / ATLAS_COLS) * TILE_PX;
+        ctx.save(); ctx.transform(a, b, c2, d, e, f);
+        ctx.drawImage(atlasCanvas, tx, ty, TILE_PX, TILE_PX, 0, 0, 16, 16);
+        if (shade > 0) { ctx.fillStyle = `rgba(0,0,0,${shade})`; ctx.fillRect(0, 0, 16, 16); }
+        ctx.restore();
+      }
+      drawTileT(topIdx, 0.85, -0.42, 0.85, 0.42, 2.4, 8.2, 0);
+      drawTileT(sideIdx, 0.85, 0.42, 0, 0.96, 2.4, 8.2, 0.16);
+      drawTileT(sideIdx, 0.85, -0.42, 0, 0.96, 16, 14.9, 0.32);
+      return c;
+    }
+
+    // =========================================================================
+    // 3. SOUND SYNTHESIZER, BACKGROUND MUSIC, FOOTSTEPS & ANIMAL SOUNDS
+    // =========================================================================
+    let audioCtx = null, masterGain = null, sfxGain = null, bgmGain = null, noiseBuffer = null;
+    let soundEnabled = true, bgmEnabled = true, bgmTimer = 1.0, bgmStep = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = soundEnabled ? 1.0 : 0.0;
+        masterGain.connect(audioCtx.destination);
+
+        sfxGain = audioCtx.createGain();
+        sfxGain.gain.value = 0.85;
+        sfxGain.connect(masterGain);
+
+        bgmGain = audioCtx.createGain();
+        bgmGain.gain.value = bgmEnabled ? 0.24 : 0.0;
+        bgmGain.connect(masterGain);
+
+        // Pre-compute short white-noise buffer for footsteps, sand, leaves & TNT
+        const len = Math.floor(audioCtx.sampleRate * 0.35);
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playNoiseBurst(duration, filterFreq, q, vol, filterType = 'bandpass') {
+      if (!soundEnabled || !audioCtx || !noiseBuffer) return;
+      const now = audioCtx.currentTime;
+      const srcNode = audioCtx.createBufferSource();
+      srcNode.buffer = noiseBuffer;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = filterType;
+      filt.frequency.setValueAtTime(filterFreq, now);
+      filt.Q.value = q;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      srcNode.connect(filt); filt.connect(g); g.connect(sfxGain);
+      srcNode.start(now); srcNode.stop(now + duration);
+    }
+
+    // Calm Minecraft-inspired ambient piano/pad progression
+    const BGM_PHRASES = [
+      [261.63, 329.63, 392.00, 493.88], // Cmaj7
+      [220.00, 261.63, 329.63, 392.00], // Am7
+      [174.61, 261.63, 349.23, 440.00], // Fmaj7
+      [196.00, 293.66, 392.00, 493.88]  // G6
+    ];
+    // Richer heroic-warm Menu Theme arpeggio & melody
+    const MENU_THEME = [
+      [261.63, 392.00, 523.25], // C5
+      [293.66, 440.00, 587.33], // Dm
+      [220.00, 329.63, 493.88], // Am
+      [196.00, 293.66, 440.00], // Gsus4
+      [174.61, 261.63, 440.00], // Fmaj7
+      [196.00, 293.66, 392.00]  // G
+    ];
+    let themeStep = 0;
+
+    function updateBGM(dt) {
+      if (!soundEnabled || !bgmEnabled || !audioCtx || audioCtx.state !== 'running') return;
+      bgmTimer -= dt;
+      if (bgmTimer > 0) return;
+      try {
+        const now = audioCtx.currentTime;
+        const playTone = (freq, delay, dur, amp, type = 'triangle', cutoff = 1200) => {
+          const osc = audioCtx.createOscillator(), filt = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now + delay);
+          filt.type = 'lowpass'; filt.frequency.setValueAtTime(cutoff, now + delay);
+          g.gain.setValueAtTime(0.0001, now + delay);
+          g.gain.linearRampToValueAtTime(amp, now + delay + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+          osc.connect(filt); filt.connect(g); g.connect(bgmGain);
+          osc.start(now + delay); osc.stop(now + delay + dur + 0.06);
+        };
+
+        if (isMenuOpen) {
+          bgmTimer = 1.65;
+          const bar = MENU_THEME[themeStep % MENU_THEME.length];
+          themeStep++;
+          playTone(bar[0] * 0.5, 0, 2.4, 0.24, 'sine', 700);
+          playTone(bar[1], 0.05, 1.8, 0.16, 'triangle', 1400);
+          playTone(bar[2], 0.42, 1.5, 0.14, 'triangle', 1600);
+          playTone(bar[1] * 1.5, 0.85, 1.3, 0.1, 'sine', 1800);
+        } else {
+          bgmTimer = 2.1 + Math.random() * 1.4;
+          const chord = BGM_PHRASES[Math.floor(bgmStep / 3) % BGM_PHRASES.length];
+          const note = chord[bgmStep % chord.length];
+          bgmStep++;
+          playTone(note, 0, 2.8, 0.22, 'triangle', 1100);
+          if (Math.random() < 0.65) playTone(chord[(bgmStep + 1) % chord.length] * 2, 0.55, 2.2, 0.1, 'triangle', 1200);
+        }
+      } catch (e) {}
+    }
+
+    function playStepSound(blockId) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        if (blockId === 16) { playNoiseBurst(0.11, 550, 1.2, 0.08, 'lowpass'); return; }
+        if (blockId === 9 || blockId === 17 || blockId === 7) {
+          playNoiseBurst(0.065, blockId === 9 ? 1200 : 850, 1.5, 0.055);
+          return;
+        }
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        if (blockId === 3 || blockId === 4 || blockId === 11 || blockId === 12 || blockId === 13 || blockId === 14 || blockId === 18) {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(210 + Math.random() * 35, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.045);
+          g.gain.setValueAtTime(0.055, now);
+        } else if (blockId === 5 || blockId === 6 || blockId === 8 || blockId === 19) {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(165 + Math.random() * 25, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.055);
+          g.gain.setValueAtTime(0.06, now);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(105 + Math.random() * 25, now);
+          osc.frequency.exponentialRampToValueAtTime(48, now + 0.05);
+          g.gain.setValueAtTime(0.05, now);
+          playNoiseBurst(0.04, 650, 1.2, 0.025);
+        }
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(g); g.connect(sfxGain); osc.start(now); osc.stop(now + 0.06);
+      } catch (e) {}
+    }
+
+    function playAnimalSound(type, dist = 6) {
+      if (!soundEnabled || !audioCtx || dist > 26) return;
+      try {
+        const now = audioCtx.currentTime;
+        const vol = Math.max(0.015, 0.13 * (1 - dist / 28));
+        if (type === 'cow') {
+          const osc = audioCtx.createOscillator(), filt = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(132, now);
+          osc.frequency.linearRampToValueAtTime(106, now + 0.32);
+          osc.frequency.linearRampToValueAtTime(118, now + 0.52);
+          filt.type = 'lowpass'; filt.frequency.value = 320;
+          g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(vol, now + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+          osc.connect(filt); filt.connect(g); g.connect(sfxGain); osc.start(now); osc.stop(now + 0.56);
+        } else if (type === 'sheep') {
+          const osc = audioCtx.createOscillator(), filt = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(295, now);
+          osc.frequency.linearRampToValueAtTime(255, now + 0.38);
+          filt.type = 'lowpass'; filt.frequency.value = 680;
+          g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(vol * 0.8, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.connect(filt); filt.connect(g); g.connect(sfxGain); osc.start(now); osc.stop(now + 0.42);
+        } else if (type === 'pig') {
+          [0, 0.12].forEach(d => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, now + d);
+            osc.frequency.exponentialRampToValueAtTime(320, now + d + 0.08);
+            g.gain.setValueAtTime(vol * 0.9, now + d);
+            g.gain.exponentialRampToValueAtTime(0.001, now + d + 0.09);
+            osc.connect(g); g.connect(sfxGain); osc.start(now + d); osc.stop(now + d + 0.1);
+          });
+        } else if (type === 'wolf') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(280, now); osc.frequency.linearRampToValueAtTime(420, now + 0.18); osc.frequency.linearRampToValueAtTime(260, now + 0.55);
+          g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(vol * 0.85, now + 0.08); g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+          osc.connect(g); g.connect(sfxGain); osc.start(now); osc.stop(now + 0.6);
+        } else if (type === 'fox') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(840, now + 0.12);
+          g.gain.setValueAtTime(vol * 0.75, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(g); g.connect(sfxGain); osc.start(now); osc.stop(now + 0.17);
+        } else if (type === 'panda') {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(160, now); osc.frequency.linearRampToValueAtTime(195, now + 0.2);
+          g.gain.setValueAtTime(vol * 0.8, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(g); g.connect(sfxGain); osc.start(now); osc.stop(now + 0.3);
+        } else {
+          [0, 0.09].forEach(d => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(640 + Math.random() * 80, now + d);
+            osc.frequency.exponentialRampToValueAtTime(420, now + d + 0.05);
+            g.gain.setValueAtTime(vol * 0.7, now + d);
+            g.gain.exponentialRampToValueAtTime(0.001, now + d + 0.055);
+            osc.connect(g); g.connect(sfxGain); osc.start(now + d); osc.stop(now + d + 0.06);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function playSound(type) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        if (type === 'break') {
+          osc.type = 'square'; osc.frequency.setValueAtTime(160 + Math.random() * 50, now); osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+          gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.09);
+          playNoiseBurst(0.07, 900, 1.0, 0.05);
+        } else if (type === 'pickup') {
+          osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.06);
+          gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.07);
+        } else if (type === 'mine_tick') {
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(135 + Math.random() * 30, now);
+          gain.gain.setValueAtTime(0.05, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.04);
+        } else if (type === 'tool_break') {
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(280, now); osc.frequency.exponentialRampToValueAtTime(60, now + 0.25);
+          gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.26);
+        } else if (type === 'place') {
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(360, now + 0.06);
+          gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.07);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(260, now); osc.frequency.exponentialRampToValueAtTime(90, now + 0.11);
+          gain.gain.setValueAtTime(0.14, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'bow') {
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(480, now); osc.frequency.exponentialRampToValueAtTime(180, now + 0.12);
+          gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.13);
+        } else if (type === 'explode') {
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(110, now); osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+          gain.gain.setValueAtTime(0.26, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.44);
+          playNoiseBurst(0.35, 320, 0.8, 0.25, 'lowpass');
+        } else if (type === 'eat') {
+          osc.type = 'sine'; osc.frequency.setValueAtTime(320, now); osc.frequency.setValueAtTime(440, now + 0.07);
+          gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.15);
+        } else if (type === 'splash') {
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(280, now); osc.frequency.exponentialRampToValueAtTime(100, now + 0.16);
+          gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+          osc.connect(gain); gain.connect(sfxGain); osc.start(now); osc.stop(now + 0.17);
+          playNoiseBurst(0.18, 600, 1.0, 0.1, 'lowpass');
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 4. WORLD GENERATION (256x256x48 + 3D CAVES)
+    // =========================================================================
+    const worldData = new Uint8Array(WORLD_SIZE * WORLD_HEIGHT * WORLD_SIZE);
+    const heightMap = new Uint8Array(WORLD_SIZE * WORLD_SIZE);
+    const biomeMap = new Uint8Array(WORLD_SIZE * WORLD_SIZE);
+    const BIOME_NAMES = ["🌲 Rừng Sồi", "🌳 Rừng Bạch Dương", "❄ Rừng Vân Sam", "🌸 Rừng Anh Đào"];
+
+    function idx3D(x, y, z) { return x + z * WORLD_SIZE + y * WORLD_SIZE * WORLD_SIZE; }
+    function getBlock(x, y, z) {
+      if (x < 0 || x >= WORLD_SIZE || z < 0 || z >= WORLD_SIZE || y < 0 || y >= WORLD_HEIGHT) return BLOCK_AIR;
+      return worldData[idx3D(x, y, z)];
+    }
+    function setBlockRaw(x, y, z, id) {
+      if (x < 0 || x >= WORLD_SIZE || z < 0 || z >= WORLD_SIZE || y < 0 || y >= WORLD_HEIGHT) return;
+      worldData[idx3D(x, y, z)] = id;
+    }
+
+    function makeNoise2D(seed) {
+      const r = seededRand(seed), perm = new Uint8Array(512), vals = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { perm[i] = i; vals[i] = r(); }
+      for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+      for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+      const fade = t => t * t * t * (t * (t * 6 - 15) + 10), lerp = (a, b, t) => a + (b - a) * t;
+      return (x, y) => {
+        const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255, xf = x - Math.floor(x), yf = y - Math.floor(y);
+        const u = fade(xf), v = fade(yf);
+        return lerp(lerp(vals[perm[perm[xi]+yi]], vals[perm[perm[xi+1]+yi]], u), lerp(vals[perm[perm[xi]+yi+1]], vals[perm[perm[xi+1]+yi+1]], u), v);
+      };
+    }
+
+    function makeNoise3D(seed) {
+      const r = seededRand(seed), perm = new Uint8Array(512), vals = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { perm[i] = i; vals[i] = r(); }
+      for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+      for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+      const fade = t => t * t * t * (t * (t * 6 - 15) + 10), lerp = (a, b, t) => a + (b - a) * t;
+      return (x, y, z) => {
+        const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255, zi = Math.floor(z) & 255;
+        const xf = x - Math.floor(x), yf = y - Math.floor(y), zf = z - Math.floor(z);
+        const u = fade(xf), v = fade(yf), w = fade(zf);
+        return lerp(
+          lerp(lerp(vals[perm[perm[perm[xi]+yi]+zi]], vals[perm[perm[perm[xi+1]+yi]+zi]], u), lerp(vals[perm[perm[perm[xi]+yi+1]+zi]], vals[perm[perm[perm[xi+1]+yi+1]+zi]], u), v),
+          lerp(lerp(vals[perm[perm[perm[xi]+yi]+zi+1]], vals[perm[perm[perm[xi+1]+yi]+zi+1]], u), lerp(vals[perm[perm[perm[xi]+yi+1]+zi+1]], vals[perm[perm[perm[xi+1]+yi+1]+zi+1]], u), v), w
+        );
+      };
+    }
+
+    let currentDim = 'overworld', currentWorldSeed = 42069, netherSpawnY = 14;
+    function generateNetherWorld(seed) {
+      worldData.fill(BLOCK_AIR);
+      const n1 = makeNoise2D(seed + 71), n2 = makeNoise2D(seed + 173);
+      const rng = seededRand(seed + 999);
+      const LAVA_LEVEL = 11;
+      for (let x = 0; x < WORLD_SIZE; x++) for (let z = 0; z < WORLD_SIZE; z++) {
+        const e1 = n1(x * 0.025, z * 0.025), e2 = n2(x * 0.06, z * 0.06) * 0.4;
+        const h = Math.max(5, Math.min(26, Math.floor(9 + e1 * 12 + e2 * 6)));
+        heightMap[x + z * WORLD_SIZE] = h;
+        biomeMap[x + z * WORLD_SIZE] = 2;
+        setBlockRaw(x, 0, z, BLOCK_BEDROCK);
+        setBlockRaw(x, WORLD_HEIGHT - 1, z, BLOCK_BEDROCK);
+        // Nether ceiling
+        const ceilY = WORLD_HEIGHT - 3 - Math.floor(e2 * 5 + 2);
+        for (let y = ceilY; y < WORLD_HEIGHT - 1; y++) {
+          setBlockRaw(x, y, z, (y === ceilY && rng() < 0.035) ? 15 : 24);
+        }
+        // Nether floor
+        for (let y = 1; y <= h; y++) {
+          let b = 24;
+          if (y < h - 2 && rng() < 0.04) b = 13;
+          else if (y === h && rng() < 0.015) b = 18;
+          setBlockRaw(x, y, z, b);
+        }
+        if (h < LAVA_LEVEL) for (let y = h + 1; y <= LAVA_LEVEL; y++) setBlockRaw(x, y, z, 25);
+      }
+      // Nether Crimson Trees
+      for (let x = 6; x < WORLD_SIZE - 6; x++) for (let z = 6; z < WORLD_SIZE - 6; z++) {
+        if (rng() > 0.006) continue;
+        const h = heightMap[x + z * WORLD_SIZE];
+        if (h <= LAVA_LEVEL + 1 || h >= 24) continue;
+        const trunkH = 4 + Math.floor(rng() * 3);
+        for (let ty = 1; ty <= trunkH; ty++) setBlockRaw(x, h + ty, z, 26);
+        for (let ly = h + trunkH - 1; ly <= h + trunkH + 1; ly++) {
+          const rad = ly === h + trunkH + 1 ? 1 : 2;
+          for (let lx = -rad; lx <= rad; lx++) for (let lz = -rad; lz <= rad; lz++) {
+            if (getBlock(x + lx, ly, z + lz) === BLOCK_AIR) setBlockRaw(x + lx, ly, z + lz, (lx === 0 && lz === 0 && ly === h + trunkH) ? 15 : 26);
+          }
+        }
+      }
+      const cx = 448, cz = 448, sy = Math.max(LAVA_LEVEL + 2, Math.min(26, heightMap[cx + cz * WORLD_SIZE]));
+      netherSpawnY = sy;
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        setBlockRaw(cx + dx, sy, cz + dz, 18);
+        for (let dy = 1; dy <= 4; dy++) setBlockRaw(cx + dx, sy + dy, cz + dz, BLOCK_AIR);
+      }
+      setBlockRaw(cx + 2, sy + 1, cz + 2, 15);
+      // Lit Return Nether Portal in Nether!
+      for (let py = 1; py <= 5; py++) { setBlockRaw(cx - 4, sy + py, cz - 4, 18); setBlockRaw(cx - 1, sy + py, cz - 4, 18); }
+      for (let px = -4; px <= -1; px++) { setBlockRaw(cx + px, sy + 1, cz - 4, 18); setBlockRaw(cx + px, sy + 5, cz - 4, 18); }
+      for (let py = 2; py <= 4; py++) for (let px = -3; px <= -2; px++) setBlockRaw(cx + px, sy + py, cz - 4, 27);
+    }
+
+    function generateWorld(seed) {
+      currentWorldSeed = seed;
+      if (currentDim === 'nether') { generateNetherWorld(seed); return; }
+      worldData.fill(BLOCK_AIR);
+      const n1 = makeNoise2D(seed), n2 = makeNoise2D(seed + 101), n3 = makeNoise2D(seed + 202), bNoise = makeNoise2D(seed + 505);
+      const caveA = makeNoise3D(seed + 303), caveB = makeNoise3D(seed + 404);
+      const rng = seededRand(seed + 777);
+
+      for (let x = 0; x < WORLD_SIZE; x++) {
+        for (let z = 0; z < WORLD_SIZE; z++) {
+          const e1 = n1(x * 0.02, z * 0.02), e2 = n2(x * 0.06, z * 0.06) * 0.4;
+          const mountain = Math.pow(n3(x * 0.016, z * 0.016), 2.0) * 24;
+          const h = Math.max(4, Math.min(WORLD_HEIGHT - 10, Math.floor(11 + e1 * 10 + e2 * 5 + mountain)));
+          heightMap[x + z * WORLD_SIZE] = h;
+          const bv = bNoise(x * 0.014, z * 0.014);
+          const bType = bv < 0.36 ? 2 : (bv < 0.56 ? 0 : (bv < 0.76 ? 1 : 3));
+          biomeMap[x + z * WORLD_SIZE] = bType;
+          setBlockRaw(x, 0, z, BLOCK_BEDROCK);
+
+          for (let y = 1; y <= h; y++) {
+            if (y >= 2 && y <= h - 2 && (h > WATER_LEVEL || y <= h - 4)) {
+              const ca = caveA(x * 0.07, y * 0.09, z * 0.07), cb = caveB(x * 0.07, y * 0.09, z * 0.07);
+              if ((Math.abs(ca - 0.5) < 0.08 && Math.abs(cb - 0.5) < 0.08) || (ca > 0.73 && y < 18)) {
+                if (y === 2 && rng() < 0.04) setBlockRaw(x, y, z, 15);
+                continue;
+              }
+            }
+            let b = 3;
+            if (y === h) b = h <= WATER_LEVEL + 1 ? 9 : ((h >= 26 || (bType === 2 && h >= 19)) ? 17 : 1);
+            else if (y >= h - 3) b = h <= WATER_LEVEL + 1 ? 9 : 2;
+            else {
+              const oreRoll = rng();
+              if (y <= 8 && oreRoll < 0.03) b = 14;
+              else if (y <= 13 && oreRoll < 0.048) b = 13;
+              else if (oreRoll < 0.07) b = 12;
+              else if (y <= 3 && oreRoll < 0.12) b = 18;
+            }
+            setBlockRaw(x, y, z, b);
+          }
+          if (h < WATER_LEVEL) for (let y = h + 1; y <= WATER_LEVEL; y++) setBlockRaw(x, y, z, 16);
+        }
+      }
+
+      for (let x = 4; x < WORLD_SIZE - 4; x++) {
+        for (let z = 4; z < WORLD_SIZE - 4; z++) {
+          if (rng() > 0.006) continue;
+          const h = heightMap[x + z * WORLD_SIZE];
+          const topB = getBlock(x, h, z);
+          if (h <= WATER_LEVEL + 1 || (topB !== 1 && topB !== 17)) continue;
+          const bType = biomeMap[x + z * WORLD_SIZE];
+          if (bType === 2 || topB === 17) {
+            // Rừng Vân Sam (Spruce Taiga)
+            const trunkH = 6 + Math.floor(rng() * 2);
+            for (let ty = 1; ty <= trunkH; ty++) setBlockRaw(x, h + ty, z, 21);
+            for (let ly = h + 2; ly <= h + trunkH + 2; ly++) {
+              const rad = ly >= h + trunkH + 1 ? 0 : (ly >= h + trunkH - 1 ? 1 : 2);
+              for (let lx = -rad; lx <= rad; lx++) for (let lz = -rad; lz <= rad; lz++) {
+                if (rad === 2 && Math.abs(lx) === 2 && Math.abs(lz) === 2) continue;
+                if (getBlock(x + lx, ly, z + lz) === BLOCK_AIR) setBlockRaw(x + lx, ly, z + lz, 22);
+              }
+            }
+          } else {
+            // Rừng Sồi (0), Rừng Bạch Dương (1), Rừng Anh Đào (3)
+            const logId = bType === 1 ? 8 : 5;
+            const leafId = bType === 3 ? 23 : 7;
+            const trunkH = 4 + Math.floor(rng() * 2);
+            for (let ty = 1; ty <= trunkH; ty++) setBlockRaw(x, h + ty, z, logId);
+            for (let ly = h + trunkH - 1; ly <= h + trunkH + 2; ly++) {
+              const rad = ly === h + trunkH + 2 ? 1 : 2;
+              for (let lx = -rad; lx <= rad; lx++) for (let lz = -rad; lz <= rad; lz++) {
+                if (Math.abs(lx) === rad && Math.abs(lz) === rad && rng() < 0.45) continue;
+                if (getBlock(x + lx, ly, z + lz) === BLOCK_AIR) setBlockRaw(x + lx, ly, z + lz, leafId);
+              }
+            }
+          }
+        }
+      }
+
+      const cx = 448, cz = 448, sy = Math.max(WATER_LEVEL + 1, heightMap[cx + cz * WORLD_SIZE]);
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) setBlockRaw(cx + dx, sy, cz + dz, 4);
+      setBlockRaw(cx + 2, sy + 1, cz + 2, 19);
+      setBlockRaw(cx - 2, sy + 1, cz + 2, 15);
+      // Ready-to-light Obsidian Nether Portal Frame near spawn!
+      for (let py = 1; py <= 5; py++) { setBlockRaw(cx - 4, sy + py, cz - 4, 18); setBlockRaw(cx - 1, sy + py, cz - 4, 18); }
+      for (let px = -4; px <= -1; px++) { setBlockRaw(cx + px, sy + 1, cz - 4, 18); setBlockRaw(cx + px, sy + 5, cz - 4, 18); }
+      // Exposed sample ores near spawn so player can test mining drops immediately!
+      setBlockRaw(cx + 3, sy + 1, cz, 12);
+      setBlockRaw(cx + 3, sy + 1, cz + 1, 13);
+      setBlockRaw(cx + 3, sy + 1, cz - 1, 14);
+    }
+
+    // =========================================================================
+    // 5. THREE.JS SCENE (TUNED FOR 120 FPS)
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(1);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = false;
+
+    const scene = new THREE.Scene();
+    const fog = new THREE.Fog(0x5294c4, 26, 56);
+    scene.fog = fog;
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 64);
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3f4d36, 0.72); scene.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.85); scene.add(sunLight);
+
+    const sunMesh = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
+    const moonMesh = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), new THREE.MeshBasicMaterial({ color: 0xe2e8f0, fog: false }));
+    scene.add(sunMesh, moonMesh);
+
+    const starGeo = new THREE.BufferGeometry(), starPos = [];
+    for (let i = 0; i < 180; i++) {
+      const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.48, r = 65;
+      starPos.push(r * Math.sin(ph) * Math.cos(th), 18 + r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th));
+    }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0, fog: false });
+    const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
+
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+    for (let i = 0; i < 20; i++) {
+      const cm = new THREE.Mesh(new THREE.BoxGeometry(8 + Math.random() * 8, 1.2, 5 + Math.random() * 5), cloudMat);
+      cm.position.set(Math.random() * WORLD_SIZE, 42 + Math.random() * 2, Math.random() * WORLD_SIZE);
+      cloudGroup.add(cm);
+    }
+    scene.add(cloudGroup);
+
+    function createWorldBorder() {
+      const bc = document.createElement('canvas'); bc.width = 64; bc.height = 64;
+      const bctx = bc.getContext('2d');
+      bctx.fillStyle = 'rgba(56, 189, 248, 0.13)'; bctx.fillRect(0, 0, 64, 64);
+      bctx.strokeStyle = 'rgba(125, 211, 252, 0.65)'; bctx.lineWidth = 6;
+      bctx.beginPath(); bctx.moveTo(0, 64); bctx.lineTo(64, 0); bctx.moveTo(-32, 32); bctx.lineTo(32, -32); bctx.moveTo(32, 96); bctx.lineTo(96, 32); bctx.stroke();
+      const bTex = new THREE.CanvasTexture(bc);
+      bTex.wrapS = THREE.RepeatWrapping; bTex.wrapT = THREE.RepeatWrapping;
+      bTex.repeat.set(WORLD_SIZE / 4, WORLD_HEIGHT / 4);
+      const mat = new THREE.MeshBasicMaterial({ map: bTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+      const h = WORLD_HEIGHT + 8;
+      [
+        { pos: [WORLD_SIZE / 2, h / 2, 0], rotY: 0 },
+        { pos: [WORLD_SIZE / 2, h / 2, WORLD_SIZE], rotY: 0 },
+        { pos: [0, h / 2, WORLD_SIZE / 2], rotY: Math.PI / 2 },
+        { pos: [WORLD_SIZE, h / 2, WORLD_SIZE / 2], rotY: Math.PI / 2 }
+      ].forEach(w => { const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, h), mat); m.position.set(...w.pos); m.rotation.y = w.rotY; scene.add(m); });
+      return bTex;
+    }
+    const borderTex = createWorldBorder();
+
+    const { tex: atlasTex, canvas: atlasCanvas } = createTextureAtlas();
+    const opaqueMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true });
+    const cutoutMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide });
+    const transMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false });
+
+    const chunkMeshes = {}, builtChunks = new Set(), chunkBuildQueue = [];
+    const FACES = [
+      { dir: [0, 1, 0],  name: 'top',    shade: 1.0,  corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]] },
+      { dir: [0, -1, 0], name: 'bottom', shade: 0.55, corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]] },
+      { dir: [1, 0, 0],  name: 'side',   shade: 0.82, corners: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]] },
+      { dir: [-1, 0, 0], name: 'side',   shade: 0.75, corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]] },
+      { dir: [0, 0, 1],  name: 'side',   shade: 0.9,  corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]] },
+      { dir: [0, 0, -1], name: 'side',   shade: 0.7,  corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]] }
+    ];
+
+    function isOpaqueForAO(x, y, z) { const b = getBlock(x, y, z); return b !== BLOCK_AIR && !BLOCK_MAP[b].transparent; }
+    function vertexAO(x, y, z, dir, corner) {
+      const dx = dir[0], dy = dir[1], dz = dir[2]; let s1 = 0, s2 = 0, c = 0;
+      if (dy !== 0) {
+        const ox = corner[0]===1?1:-1, oz = corner[2]===1?1:-1;
+        s1 = isOpaqueForAO(x+ox,y+dy,z)?1:0; s2 = isOpaqueForAO(x,y+dy,z+oz)?1:0; c = isOpaqueForAO(x+ox,y+dy,z+oz)?1:0;
+      } else if (dx !== 0) {
+        const oy = corner[1]===1?1:-1, oz = corner[2]===1?1:-1;
+        s1 = isOpaqueForAO(x+dx,y+oy,z)?1:0; s2 = isOpaqueForAO(x+dx,y,z+oz)?1:0; c = isOpaqueForAO(x+dx,y+oy,z+oz)?1:0;
+      } else {
+        const ox = corner[0]===1?1:-1, oy = corner[1]===1?1:-1;
+        s1 = isOpaqueForAO(x+ox,y,z+dz)?1:0; s2 = isOpaqueForAO(x,y+oy,z+dz)?1:0; c = isOpaqueForAO(x+ox,y+oy,z+dz)?1:0;
+      }
+      return 1.0 - ((s1 && s2) ? 3 : (s1 + s2 + c)) * 0.14;
+    }
+
+    function buildChunk(cx, cz) {
+      const key = `${cx},${cz}`; builtChunks.add(key);
+      if (chunkMeshes[key]) chunkMeshes[key].forEach(m => { scene.remove(m); m.geometry.dispose(); });
+      chunkMeshes[key] = [];
+      const buckets = { opaque:{pos:[],norm:[],uv:[],col:[],idx:[]}, cutout:{pos:[],norm:[],uv:[],col:[],idx:[]}, trans:{pos:[],norm:[],uv:[],col:[],idx:[]} };
+      const startX = cx * CHUNK_SIZE, startZ = cz * CHUNK_SIZE, uStep = 1/ATLAS_COLS, vStep = 1/ATLAS_ROWS, pad = 0.001;
+
+      for (let x = startX; x < startX + CHUNK_SIZE; x++) for (let z = startZ; z < startZ + CHUNK_SIZE; z++) for (let y = 0; y < WORLD_HEIGHT; y++) {
+        const bId = getBlock(x, y, z); if (bId === BLOCK_AIR) continue;
+        const def = BLOCK_MAP[bId], bucket = def.cutout ? buckets.cutout : (def.transparent ? buckets.trans : buckets.opaque);
+        for (let f = 0; f < 6; f++) {
+          const face = FACES[f], nbId = getBlock(x+face.dir[0], y+face.dir[1], z+face.dir[2]);
+          if (nbId !== BLOCK_AIR) { const nbDef = BLOCK_MAP[nbId]; if (!nbDef.transparent || (def.transparent && nbId === bId && !def.cutout)) continue; }
+          const tileIdx = def.tex.all !== undefined ? def.tex.all : def.tex[face.name];
+          const tx = tileIdx % ATLAS_COLS, ty = Math.floor(tileIdx / ATLAS_COLS);
+          const u0 = tx*uStep+pad, u1 = (tx+1)*uStep-pad, v1 = 1-ty*vStep-pad, v0 = 1-(ty+1)*vStep+pad;
+          const baseVert = bucket.pos.length / 3, isGlow = def.emissive ? 1.25 : 1.0;
+          for (let c = 0; c < 4; c++) {
+            const corner = face.corners[c], yOff = (def.liquid && corner[1]===1 && getBlock(x,y+1,z)!==bId) ? -0.14 : 0;
+            bucket.pos.push(x+corner[0], y+corner[1]+yOff, z+corner[2]); bucket.norm.push(face.dir[0], face.dir[1], face.dir[2]);
+            bucket.uv.push((c === 0 || c === 3) ? u0 : u1, (c < 2) ? v0 : v1);
+            const lum = Math.min(1.2, face.shade * (def.transparent ? 1.0 : vertexAO(x,y,z,face.dir,corner)) * isGlow);
+            bucket.col.push(lum, lum, lum);
+          }
+          bucket.idx.push(baseVert, baseVert+1, baseVert+2, baseVert, baseVert+2, baseVert+3);
+        }
+      }
+      [[buckets.opaque, opaqueMat], [buckets.cutout, cutoutMat], [buckets.trans, transMat]].forEach(([b, mat]) => {
+        if (b.pos.length === 0) return;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.norm, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+        geo.setIndex(b.idx);
+        const mesh = new THREE.Mesh(geo, mat); scene.add(mesh); chunkMeshes[key].push(mesh);
+      });
+    }
+
+    function clearAllChunkMeshes() {
+      Object.keys(chunkMeshes).forEach(k => { chunkMeshes[k].forEach(m => { scene.remove(m); m.geometry.dispose(); }); delete chunkMeshes[k]; });
+      builtChunks.clear(); chunkBuildQueue.length = 0;
+    }
+
+    function updateChunkVisibility(immediate = false) {
+      const pcx = Math.floor(player.x / CHUNK_SIZE), pcz = Math.floor(player.z / CHUNK_SIZE);
+      const minX = Math.max(0, pcx - 7), maxX = Math.min(CHUNKS_X - 1, pcx + 7);
+      const minZ = Math.max(0, pcz - 7), maxZ = Math.min(CHUNKS_Z - 1, pcz + 7);
+      for (let cx = minX; cx <= maxX; cx++) for (let cz = minZ; cz <= maxZ; cz++) {
+        const dSq = (cx - pcx)*(cx - pcx) + (cz - pcz)*(cz - pcz);
+        const vis = dSq <= RENDER_DIST_SQ, key = `${cx},${cz}`;
+        if (vis && !builtChunks.has(key)) {
+          if (immediate) buildChunk(cx, cz);
+          else if (!chunkBuildQueue.some(q => q[0] === cx && q[1] === cz)) chunkBuildQueue.push([cx, cz, dSq]);
+        }
+        if (chunkMeshes[key]) {
+          const arr = chunkMeshes[key];
+          for (let i = 0; i < arr.length; i++) arr[i].visible = vis;
+        }
+      }
+      const existingKeys = Object.keys(chunkMeshes);
+      for (let ki = 0; ki < existingKeys.length; ki++) {
+        const k = existingKeys[ki], parts = k.split(',');
+        const cx = Number(parts[0]), cz = Number(parts[1]);
+        const dSq = (cx - pcx)*(cx - pcx) + (cz - pcz)*(cz - pcz);
+        if (dSq > 32) {
+          chunkMeshes[k].forEach(m => { scene.remove(m); m.geometry.dispose(); });
+          delete chunkMeshes[k]; builtChunks.delete(k);
+        }
+      }
+      if (!immediate && chunkBuildQueue.length > 1) chunkBuildQueue.sort((a, b) => a[2] - b[2]);
+    }
+
+    function updateBlockAndNeighbors(x, y, z, id, fromNet = false) {
+      setBlockRaw(x, y, z, id);
+      if (!fromNet && typeof broadcastNet === 'function') broadcastNet({ t: 'blk', x, y, z, id });
+      const touched = new Set();
+      const add = (bx, bz) => { if (bx>=0 && bx<WORLD_SIZE && bz>=0 && bz<WORLD_SIZE) touched.add(`${Math.floor(bx/CHUNK_SIZE)},${Math.floor(bz/CHUNK_SIZE)}`); };
+      add(x, z); add(x-1, z); add(x+1, z); add(x, z-1); add(x, z+1);
+      touched.forEach(k => { const [cx, cz] = k.split(',').map(Number); buildChunk(cx, cz); });
+    }
+
+    // =========================================================================
+    // 6. SHARED MATERIAL CACHE, DROPPED ITEMS 3D, ANIMALS, ARROWS & TNT
+    // =========================================================================
+    const sharedColorMats = {};
+    function getSharedMat(hex) {
+      if (!sharedColorMats[hex]) sharedColorMats[hex] = new THREE.MeshLambertMaterial({ color: hex });
+      return sharedColorMats[hex];
+    }
+
+    const droppedItems = [];
+    const dropGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+
+    function spawnDroppedItem(x, y, z, itemId, qty = 1) {
+      const def = ITEM_MAP[itemId];
+      if (!def) return;
+      // Merge with nearby identical drop to keep draw calls low
+      for (let i = 0; i < droppedItems.length; i++) {
+        const ex = droppedItems[i];
+        if (ex.itemId === itemId && Math.abs(ex.x - (x + 0.5)) < 1.8 && Math.abs(ex.z - (z + 0.5)) < 1.8 && Math.abs(ex.y - (y + 0.5)) < 2.2) {
+          ex.qty += qty;
+          ex.vy = Math.max(ex.vy, 2.2);
+          return;
+        }
+      }
+      if (droppedItems.length >= 48) {
+        const oldest = droppedItems.shift();
+        scene.remove(oldest.mesh);
+      }
+      const mesh = new THREE.Mesh(dropGeo, getSharedMat(def.color || '#ffffff'));
+      mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+      scene.add(mesh);
+      droppedItems.push({
+        mesh, itemId, qty,
+        x: x + 0.5, y: y + 0.5, z: z + 0.5,
+        vx: (Math.random() - 0.5) * 2.4,
+        vy: 3.4 + Math.random() * 1.2,
+        vz: (Math.random() - 0.5) * 2.4,
+        age: 0
+      });
+    }
+
+    function updateDroppedItems(dt) {
+      const t = performance.now() * 0.003;
+      for (let i = droppedItems.length - 1; i >= 0; i--) {
+        const d = droppedItems[i];
+        d.age += dt;
+        if (d.age > 90) { scene.remove(d.mesh); droppedItems.splice(i, 1); continue; }
+
+        // Gravity & ground settle
+        d.vy -= 14 * dt;
+        d.x += d.vx * dt; d.z += d.vz * dt;
+        d.vx *= 0.92; d.vz *= 0.92;
+        const ny = d.y + d.vy * dt;
+        const gb = getBlock(Math.floor(d.x), Math.floor(ny - 0.16), Math.floor(d.z));
+        if (gb !== BLOCK_AIR && gb !== 16 && gb !== 25 && gb !== 27 && gb !== 28) {
+          d.y = Math.floor(ny - 0.16) + 1.18;
+          d.vy = 0;
+        } else {
+          d.y = Math.max(1.2, ny);
+        }
+
+        // Magnetic pickup toward player!
+        const dx = player.x - d.x, dy = (player.y + 0.8) - d.y, dz = player.z - d.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist < 2.2 && d.age > 0.25) {
+          d.x += (dx / dist) * 10 * dt;
+          d.y += (dy / dist) * 10 * dt;
+          d.z += (dz / dist) * 10 * dt;
+        }
+        if (dist < 0.85 && d.age > 0.25) {
+          scene.remove(d.mesh);
+          droppedItems.splice(i, 1);
+          addInventoryItem(d.itemId, d.qty);
+          playSound('pickup');
+          const def = ITEM_MAP[d.itemId];
+          showToast(`✨ Nhặt +${d.qty} ${def ? def.name : 'Vật phẩm'}`);
+          continue;
+        }
+
+        d.mesh.position.set(d.x, d.y + Math.sin(t + i) * 0.08, d.z);
+        d.mesh.rotation.y += dt * 2.6;
+      }
+    }
+
+    const animals = [];
+    const ANIMAL_DEFS = [
+      { type: 'cow',     name: 'Bò',       bodyCol: 0x5c4033, hp: 10, drop: 32 },
+      { type: 'sheep',   name: 'Cừu',      bodyCol: 0xf1f5f9, hp: 8,  drop: 41 },
+      { type: 'pig',     name: 'Lợn',      bodyCol: 0xf472b6, hp: 8,  drop: 32 },
+      { type: 'chicken', name: 'Gà',       bodyCol: 0xffffff, hp: 4,  drop: 32 },
+      { type: 'wolf',    name: 'Sói',      bodyCol: 0xcbd5e1, hp: 10, drop: 32 },
+      { type: 'fox',     name: 'Cáo',      bodyCol: 0xf97316, hp: 8,  drop: 36 },
+      { type: 'panda',   name: 'Gấu Trúc', bodyCol: 0xf8fafc, hp: 14, drop: 36 },
+      { type: 'ghast',   name: 'Ma Địa Ngục', bodyCol: 0xf1f5f9, hp: 12, drop: 15, nether: true },
+      { type: 'hoglin',  name: 'Lợn Địa Ngục', bodyCol: 0x991b1b, hp: 14, drop: 32, nether: true }
+    ];
+
+    function buildAnimalMesh(def) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshLambertMaterial({ color: def.bodyCol });
+      const legs = [], headPivot = new THREE.Group();
+      if (def.type === 'cow') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 1.05), bodyMat); body.position.y = 0.62; g.add(body);
+        const spot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.38), getSharedMat(0xf1f5f9)); spot.position.set(0, 0.68, -0.1); g.add(spot);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.35, 0.08), getSharedMat(0x3b281e)); tail.position.set(0, 0.65, -0.56); tail.rotation.x = 0.25; g.add(tail);
+        headPivot.position.set(0, 0.78, 0.52);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.44), bodyMat); head.position.z = 0.16; headPivot.add(head);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.12), getSharedMat(0xe2a898)); snout.position.set(0, -0.08, 0.4); headPivot.add(snout);
+        [-0.22, 0.22].forEach(hx => { const h = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.08), getSharedMat(0xd6d3d1)); h.position.set(hx, 0.24, 0.14); headPivot.add(h); });
+        [-0.14, 0.14].forEach(ex => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), getSharedMat(0x111827)); e.position.set(ex, 0.08, 0.39); headPivot.add(e); });
+        g.add(headPivot);
+        [[-0.2,0.34],[0.2,0.34],[-0.2,-0.34],[0.2,-0.34]].forEach(([lx,lz]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.18), getSharedMat(0x3b281e)); l.position.set(lx, 0.18, lz); g.add(l); legs.push(l); });
+      } else if (def.type === 'sheep') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.58, 0.96), bodyMat); body.position.y = 0.58; g.add(body);
+        headPivot.position.set(0, 0.72, 0.48);
+        const woolHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.38), bodyMat); woolHead.position.z = 0.12; headPivot.add(woolHead);
+        const face = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.14), getSharedMat(0xd6bfa9)); face.position.set(0, -0.02, 0.3); headPivot.add(face);
+        [-0.1, 0.1].forEach(ex => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), getSharedMat(0x111827)); e.position.set(ex, 0.04, 0.37); headPivot.add(e); });
+        g.add(headPivot);
+        [[-0.2,0.3],[0.2,0.3],[-0.2,-0.3],[0.2,-0.3]].forEach(([lx,lz]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.16), getSharedMat(0xd6bfa9)); l.position.set(lx, 0.16, lz); g.add(l); legs.push(l); });
+      } else if (def.type === 'pig') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.88), bodyMat); body.position.y = 0.48; g.add(body);
+        headPivot.position.set(0, 0.56, 0.44);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.42), bodyMat); head.position.z = 0.14; headPivot.add(head);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.1), getSharedMat(0xf9a8d4)); snout.position.set(0, -0.06, 0.38); headPivot.add(snout);
+        [-0.14, 0.14].forEach(ex => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.04), getSharedMat(0x111827)); e.position.set(ex, 0.06, 0.36); headPivot.add(e); });
+        g.add(headPivot);
+        [[-0.18,0.28],[0.18,0.28],[-0.18,-0.28],[0.18,-0.28]].forEach(([lx,lz]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.16), bodyMat); l.position.set(lx, 0.13, lz); g.add(l); legs.push(l); });
+      } else if (def.type === 'wolf') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.86), bodyMat); body.position.y = 0.48; g.add(body);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.42), getSharedMat(0x94a3b8)); tail.position.set(0, 0.56, -0.54); tail.rotation.x = 0.35; g.add(tail);
+        headPivot.position.set(0, 0.56, 0.44);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.36), bodyMat); head.position.z = 0.12; headPivot.add(head);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.18), getSharedMat(0xe2e8f0)); snout.position.set(0, -0.06, 0.34); headPivot.add(snout);
+        [-0.12, 0.12].forEach(ex => { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.06), getSharedMat(0x64748b)); ear.position.set(ex, 0.22, 0.12); headPivot.add(ear); });
+        g.add(headPivot);
+        [[-0.14,0.28],[0.14,0.28],[-0.14,-0.28],[0.14,-0.28]].forEach(([lx,lz]) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), getSharedMat(0x94a3b8)); l.position.set(lx, 0.15, lz); g.add(l); legs.push(l); });
+      } else if (def.type === 'fox') {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.36, 0.78), bodyMat); body.position.y = 0.4; g.add(body);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.46), getSharedMat(0xffffff)); tail.position.set(0, 0.42, -0.52); g.add(tail);
+        headPivot.position.set(0, 0.48, 0.38);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 0.34), bodyMat); head.position.z = 0.12; headPivot.add(head);
+        const snout = new THREE
